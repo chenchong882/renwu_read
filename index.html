@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>互動式閱讀與測驗</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 閱讀模式自訂單字標註樣式 */
+        .vocab { 
+            color: #2563eb; 
+            font-weight: 600; 
+            padding: 0 4px;
+            background-color: rgba(37, 99, 235, 0.1);
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        .vocab:hover { 
+            background-color: rgba(37, 99, 235, 0.2); 
+        }
+
+        /* 測驗模式動畫：答錯時的震動效果 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+        .shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* 隱藏元素用 */
+        .invisible-word {
+            visibility: hidden;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen p-4 md:p-8 font-sans text-slate-800 flex justify-center">
+
+    <div class="max-w-3xl w-full bg-white rounded-2xl shadow-xl overflow-hidden h-max">
+        
+        <!-- 標題區塊 -->
+        <div class="bg-indigo-600 p-6 text-white text-center">
+            <h1 class="text-2xl md:text-3xl font-bold tracking-wide">English Reading & Quiz</h1>
+            <p class="text-indigo-200 mt-2 text-sm md:text-base">Online Ads Category</p>
+        </div>
+
+        <div class="p-6 md:p-8">
+            
+            <!-- ================= 閱讀模式 ================= -->
+            <div class="mb-10">
+                <h2 class="text-xl font-bold border-b-2 border-indigo-100 pb-2 mb-4 text-indigo-700 flex items-center gap-2">
+                    📖 閱讀模式
+                </h2>
+                
+                <div class="flex flex-wrap gap-3 mb-6">
+                    <button id="playBtn" class="flex items-center gap-2 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-full font-medium transition shadow-sm hover:shadow-md active:scale-95 text-sm md:text-base">
+                        🔊 播放語音
+                    </button>
+                    <button id="stopBtn" class="flex items-center gap-2 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-full font-medium transition shadow-sm hover:shadow-md active:scale-95 text-sm md:text-base hidden">
+                        ⏹️ 停止播放
+                    </button>
+                    <button id="toggleTranslationBtn" class="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-full font-medium transition shadow-sm hover:shadow-md active:scale-95 text-sm md:text-base">
+                        👁️ 切換中文
+                    </button>
+                </div>
+
+                <div class="text-lg md:text-xl leading-relaxed text-slate-700" id="englishTextContainer">
+                    In Taiwan, the three main categories of online ads, according to a recent survey, include <span class="vocab">display</span> ads, video ads, and <span class="vocab">search</span> ads. Display ads, usually called "<span class="vocab">banners</span>," are <span class="vocab">somewhat</span> like the ads in newspapers and magazines. Video ads are like TV <span class="vocab">commercials</span>. Search ads, or "<span class="vocab">keyword</span> ads," appear when you search for a certain keyword on a <span class="vocab">search engine</span> like <span class="vocab">Google</span>. They may appear among the first few <span class="vocab">entries</span> of your search results.
+                </div>
+                
+                <div id="chineseText" class="hidden bg-slate-50 p-5 border-l-4 border-emerald-500 rounded-r-xl shadow-inner mt-4">
+                    <p class="text-base md:text-lg text-slate-600 leading-relaxed">
+                        在台灣，根據最近的一項調查，線上廣告的三大主要類別包括展示型廣告、影音廣告和搜尋廣告。展示型廣告，通常被稱為「橫幅廣告」，有點像報紙和雜誌上的廣告。影音廣告就像電視廣告。搜尋廣告，或稱「關鍵字廣告」，會在你於 Google 等搜尋引擎上搜尋特定關鍵字時出現。它們可能會出現在你搜尋結果的前幾個項目中。
+                    </p>
+                </div>
+            </div>
+
+            <!-- 分隔線 -->
+            <hr class="border-slate-200 my-8">
+
+            <!-- ================= 測驗模式 ================= -->
+            <div id="quizSection">
+                <div class="flex justify-between items-center border-b-2 border-indigo-100 pb-2 mb-6">
+                    <h2 class="text-xl font-bold text-indigo-700 flex items-center gap-2">
+                        🎯 測驗模式
+                    </h2>
+                    <button id="resetQuizBtn" class="text-sm text-slate-500 hover:text-indigo-600 font-medium transition">
+                        🔄 重新測驗
+                    </button>
+                </div>
+                
+                <p class="text-sm text-slate-500 mb-4">💡 提示：你可以直接<strong class="text-indigo-500">拖曳</strong>單字到空格中，或是先<strong class="text-indigo-500">點擊</strong>單字再<strong class="text-indigo-500">點擊</strong>空格（適合手機平板操作）。</p>
+
+                <!-- 單字庫 (Draggable Items) -->
+                <div id="wordBank" class="flex flex-wrap gap-3 mb-8 bg-indigo-50 p-4 rounded-xl min-h-[80px]">
+                    <!-- 單字會透過 JS 動態產生並打亂 -->
+                </div>
+
+                <!-- 測驗內文 (Drop Zones) -->
+                <div class="text-lg md:text-xl leading-relaxed text-slate-700 space-y-2 select-none" id="quizTextContainer">
+                    In Taiwan, the three main categories of online ads, according to a recent survey, include 
+                    <span class="drop-zone inline-flex items-center justify-center min-w-[90px] h-[36px] mx-1 px-2 border-2 border-dashed border-slate-300 bg-slate-50 rounded text-transparent transition-colors duration-200 align-middle cursor-pointer" data-answer="display"></span>
+                    ads, video ads, and 
+                    <span class="drop-zone inline-flex items-center justify-center min-w-[90px] h-[36px] mx-1 px-2 border-2 border-dashed border-slate-300 bg-slate-50 rounded text-transparent transition-colors duration-200 align-middle cursor-pointer" data-answer="search"></span>
+                    ads. Display ads, usually called "
+                    <span class="drop-zone inline-flex items-center justify-center min-w-[90px] h-[36px] mx-1 px-2 border-2 border-dashed border-slate-300 bg-slate-50 rounded text-transparent transition-colors duration-200 align-middle cursor-pointer" data-answer="banners"></span>
+                    ," are 
+                    <span class="drop-zone inline-flex items-center justify-center min-w-[110px] h-[36px] mx-1 px-2 border-2 border-dashed border-slate-300 bg-slate-50 rounded text-transparent transition-colors duration-200 align-middle cursor-pointer" data-answer="somewhat"></span>
+                    like the ads in newspapers and magazines. Video ads are like TV 
+                    <span class="drop-zone inline-flex items-center justify-center min-w-[130px] h-[36px] mx-1 px-2 border-2 border-dashed border-slate-300 bg-slate-50 rounded text-transparent transition-colors duration-200 align-middle cursor-pointer" data-answer="commercials"></span>
+                    . Search ads, or "
+                    <span class="drop-zone inline-flex items-center justify-center min-w-[100px] h-[36px] mx-1 px-2 border-2 border-dashed border-slate-300 bg-slate-50 rounded text-transparent transition-colors duration-200 align-middle cursor-pointer" data-answer="keyword"></span>
+                    ads," appear when you search for a certain keyword on a 
+                    <span class="drop-zone inline-flex items-center justify-center min-w-[140px] h-[36px] mx-1 px-2 border-2 border-dashed border-slate-300 bg-slate-50 rounded text-transparent transition-colors duration-200 align-middle cursor-pointer" data-answer="search engine"></span>
+                    like 
+                    <span class="drop-zone inline-flex items-center justify-center min-w-[90px] h-[36px] mx-1 px-2 border-2 border-dashed border-slate-300 bg-slate-50 rounded text-transparent transition-colors duration-200 align-middle cursor-pointer" data-answer="Google"></span>
+                    . They may appear among the first few 
+                    <span class="drop-zone inline-flex items-center justify-center min-w-[90px] h-[36px] mx-1 px-2 border-2 border-dashed border-slate-300 bg-slate-50 rounded text-transparent transition-colors duration-200 align-middle cursor-pointer" data-answer="entries"></span>
+                    of your search results.
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        /* ================= 閱讀模式：語音與翻譯邏輯 ================= */
+        const toggleBtn = document.getElementById('toggleTranslationBtn');
+        const chineseText = document.getElementById('chineseText');
+        const playBtn = document.getElementById('playBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const englishTextContainer = document.getElementById('englishTextContainer');
+        const plainEnglishText = englishTextContainer.textContent;
+
+        toggleBtn.addEventListener('click', () => {
+            chineseText.classList.toggle('hidden');
+        });
+
+        let utterance = null;
+        playBtn.addEventListener('click', () => {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                utterance = new SpeechSynthesisUtterance(plainEnglishText);
+                utterance.lang = 'en-US'; 
+                utterance.rate = 0.85; 
+                
+                utterance.onstart = () => {
+                    playBtn.classList.add('hidden');
+                    stopBtn.classList.remove('hidden');
+                };
+                utterance.onend = () => {
+                    playBtn.classList.remove('hidden');
+                    stopBtn.classList.add('hidden');
+                };
+                utterance.onerror = () => {
+                    playBtn.classList.remove('hidden');
+                    stopBtn.classList.add('hidden');
+                };
+                window.speechSynthesis.speak(utterance);
+            } else {
+                alert('瀏覽器不支援語音合成。');
+            }
+        });
+
+        stopBtn.addEventListener('click', () => {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                playBtn.classList.remove('hidden');
+                stopBtn.classList.add('hidden');
+            }
+        });
+
+        /* ================= 測驗模式：拖曳與點擊填空邏輯 ================= */
+        const vocabList = ['display', 'search', 'banners', 'somewhat', 'commercials', 'keyword', 'search engine', 'Google', 'entries'];
+        const wordBank = document.getElementById('wordBank');
+        const dropZones = document.querySelectorAll('.drop-zone');
+        const resetQuizBtn = document.getElementById('resetQuizBtn');
+        
+        let selectedWordText = null; // 紀錄目前點擊選取的單字
+        let selectedWordElement = null; // 紀錄目前點擊選取的 DOM 元素
+
+        // 初始化測驗
+        function initQuiz() {
+            // 清空單字庫
+            wordBank.innerHTML = '';
+            selectedWordText = null;
+            selectedWordElement = null;
+
+            // 複製並打亂單字陣列
+            const shuffledVocab = [...vocabList].sort(() => Math.random() - 0.5);
+
+            // 建立單字方塊
+            shuffledVocab.forEach(word => {
+                const wordEl = document.createElement('div');
+                wordEl.textContent = word;
+                wordEl.className = 'draggable-word cursor-pointer md:cursor-grab px-4 py-2 bg-white text-indigo-700 font-bold rounded shadow border-2 border-indigo-200 hover:bg-indigo-50 hover:border-indigo-400 transition-all select-none';
+                wordEl.draggable = true;
+                wordEl.dataset.word = word;
+
+                // --- 1. 拖曳事件 (Drag & Drop) ---
+                wordEl.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', word);
+                    wordEl.classList.add('opacity-50');
+                    // 清除點擊選取狀態
+                    clearSelection();
+                });
+                wordEl.addEventListener('dragend', (e) => {
+                    wordEl.classList.remove('opacity-50');
+                });
+
+                // --- 2. 點擊事件 (適合手機/平板) ---
+                wordEl.addEventListener('click', (e) => {
+                    if (wordEl.classList.contains('invisible-word')) return;
+                    
+                    // 如果已經選了這個字，就取消選取
+                    if (selectedWordElement === wordEl) {
+                        clearSelection();
+                        return;
+                    }
+
+                    clearSelection(); // 先清除其他選取
+                    selectedWordText = word;
+                    selectedWordElement = wordEl;
+                    // 加入選取特效 (黃色光圈)
+                    wordEl.classList.remove('border-indigo-200');
+                    wordEl.classList.add('ring-4', 'ring-yellow-400', 'border-yellow-400', 'scale-105');
+                });
+
+                wordBank.appendChild(wordEl);
+            });
+
+            // 重置所有空格
+            dropZones.forEach(zone => {
+                zone.textContent = '';
+                zone.className = 'drop-zone inline-flex items-center justify-center min-w-[90px] h-[36px] mx-1 px-2 border-2 border-dashed border-slate-300 bg-slate-50 rounded text-transparent transition-all duration-200 align-middle cursor-pointer';
+                zone.classList.remove('answered-correctly');
+            });
+        }
+
+        // 清除點擊選取狀態的輔助函式
+        function clearSelection() {
+            if (selectedWordElement) {
+                selectedWordElement.classList.remove('ring-4', 'ring-yellow-400', 'border-yellow-400', 'scale-105');
+                selectedWordElement.classList.add('border-indigo-200');
+            }
+            selectedWordText = null;
+            selectedWordElement = null;
+        }
+
+        // 處理答對邏輯
+        function handleCorrect(zone, word, originalWordEl) {
+            zone.textContent = word;
+            zone.classList.remove('border-dashed', 'border-slate-300', 'bg-slate-50', 'text-transparent', 'border-red-500', 'bg-red-100');
+            zone.classList.add('border-solid', 'border-green-500', 'bg-green-100', 'text-green-700', 'font-bold', 'answered-correctly');
+            
+            // 隱藏上面的單字
+            if (originalWordEl) {
+                originalWordEl.classList.add('invisible-word');
+            }
+            clearSelection();
+        }
+
+        // 處理答錯邏輯
+        function handleIncorrect(zone) {
+            zone.classList.remove('border-slate-300', 'bg-slate-50');
+            zone.classList.add('border-red-500', 'bg-red-100', 'shake');
+            
+            // 動畫結束後恢復原狀
+            setTimeout(() => {
+                if (!zone.classList.contains('answered-correctly')) {
+                    zone.classList.remove('border-red-500', 'bg-red-100', 'shake');
+                    zone.classList.add('border-slate-300', 'bg-slate-50');
+                }
+            }, 400); // 配合 CSS 動畫時間 0.4s
+            clearSelection();
+        }
+
+        // 設定空格的事件 (拖放與點擊)
+        dropZones.forEach(zone => {
+            // --- 拖曳事件 (Drop) ---
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault(); // 必須 preventDefault 才能 drop
+            });
+
+            zone.addEventListener('dragenter', (e) => {
+                e.preventDefault();
+                if (!zone.classList.contains('answered-correctly')) {
+                    zone.classList.add('bg-slate-200', 'border-slate-400');
+                }
+            });
+
+            zone.addEventListener('dragleave', (e) => {
+                if (!zone.classList.contains('answered-correctly')) {
+                    zone.classList.remove('bg-slate-200', 'border-slate-400');
+                }
+            });
+
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                if (zone.classList.contains('answered-correctly')) return;
+
+                const draggedWord = e.dataTransfer.getData('text/plain');
+                const correctAnswer = zone.dataset.answer;
+                
+                // 找出拖曳的 DOM 元素以便隱藏
+                const wordElement = Array.from(document.querySelectorAll('.draggable-word')).find(el => el.dataset.word === draggedWord);
+
+                if (draggedWord === correctAnswer) {
+                    handleCorrect(zone, draggedWord, wordElement);
+                } else {
+                    handleIncorrect(zone);
+                }
+            });
+
+            // --- 點擊事件 (配合手機點選填空) ---
+            zone.addEventListener('click', () => {
+                if (zone.classList.contains('answered-correctly')) return;
+                
+                if (selectedWordText && selectedWordElement) {
+                    const correctAnswer = zone.dataset.answer;
+                    if (selectedWordText === correctAnswer) {
+                        handleCorrect(zone, selectedWordText, selectedWordElement);
+                    } else {
+                        handleIncorrect(zone);
+                    }
+                }
+            });
+        });
+
+        // 重新測驗按鈕
+        resetQuizBtn.addEventListener('click', initQuiz);
+
+        // 網頁載入時初始化測驗
+        initQuiz();
+
+    </script>
+</body>
+</html>
